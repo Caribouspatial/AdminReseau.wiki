@@ -6,7 +6,12 @@ Aerts Justin
 
 Valcke Tristan
 
+# Diagrammes
+
+<img width="901" height="709" alt="Sans titre" src="https://github.com/user-attachments/assets/940ad18d-262c-42a3-b562-665fe8e34570" />
+
 # Setup
+
 | Élément | Formule | Votre valeur |
 |---------|---------|--------------|
 | VLAN ID pour les VM | `GID0` | `20` |
@@ -20,9 +25,24 @@ Valcke Tristan
 | Sous-réseau VMNet | `10.GID.0.0/24` | `10.2.0.0/24` |
 | Plage DHCP sur VMNet | `10.GID.0.50 – 10.GID.0.100` |`10.2.0.50 – 10.2.0.100` |
 
-# Diagrammes
-
-<img width="901" height="709" alt="Sans titre" src="https://github.com/user-attachments/assets/940ad18d-262c-42a3-b562-665fe8e34570" />
+À compléter depuis l'onglet **Hardware** de chaque VM dans l'interface Proxmox d'EPHEC.
+ 
+**`fwns0201`**
+ 
+| Périphérique | Bridge | MAC | Interface pfSense |
+|--------------|--------|-----|-------------------|
+| net0 | stuWan | `<MAC>` | WAN (`vtnet0`) |
+| net1 | stuMgm | `<MAC>` | LAN, renommée MGM (`vtnet1`) |
+| net2 | stuVmNet | `<MAC>` | OPT1, renommée VMNets (`vtnet2`) |
+ 
+**`hyps0201`**
+ 
+| Périphérique | Bridge | MAC | Rôle |
+|--------------|--------|-----|------|
+| net0 | stuMgm | `<MAC>` | Gestion (`vmbr0`) |
+| net1 | stuVmNet | `<MAC>` | Réseau des VM (port du bridge `vmnets`) |
+| net2 | stuMig | `<MAC>` | Migration (prochain labo) |
+| net3 | stuSan | `<MAC>` | SAN (prochain labo) |
 
 
 
