@@ -25,7 +25,7 @@ Valcke Tristan
 | Sous-réseau VMNet | `10.GID.0.0/24` | `10.2.0.0/24` |
 | Plage DHCP sur VMNet | `10.GID.0.50 – 10.GID.0.100` |`10.2.0.50 – 10.2.0.100` |
 
-À compléter depuis l'onglet **Hardware** de chaque VM dans l'interface Proxmox d'EPHEC.
+À compléter
  
 **`fwns0201`**
  
