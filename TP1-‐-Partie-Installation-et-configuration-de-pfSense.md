@@ -136,14 +136,33 @@ Téléchargement complété:
 ## Validation configuration Proxmox
 
 Créer un VLAN linux soit:
-nom: vmnets.20
+nom: vmnets.20 (ce qui lui donne automatiquement le tag vlan20)
 ip: 10.2.0.253/24
 
 Appliquer les changements
 
-Ping le gateway 10.2.0.254 depuis le shell de hyps0201
+Ping le gateway 10.2.0.1 depuis le shell de hyps0201
 
-Destination host unreachable
+<img width="988" height="387" alt="image" src="https://github.com/user-attachments/assets/b0c3079a-3ee1-417a-bcdc-4f229a3d0084" />
 
-Ensuite supprimer l'interface
+Ensuite supprimer l'interface vlan
+
+# Déploiement de VM
+
+Utiliser se bouton: 
+<img width="126" height="47" alt="image" src="https://github.com/user-attachments/assets/b304ba4b-e4d5-4d48-8a59-1e3befcc3625" />
+
+Limiter la taille à 8Gb, et changer le BUS/DEVIVE en VirtIO Block, désactiver le firewall, remplacer le port par vmnets et le tag du vlan 20 (le vlan associé au firewall)
+
+<img width="943" height="711" alt="image" src="https://github.com/user-attachments/assets/6b426964-fd9a-4541-80fa-cd6b508cf358" />
+
+la VM se lance et dans console se trouve directement le bios d'installation
+
+<img width="1915" height="511" alt="image" src="https://github.com/user-attachments/assets/89b413ce-53e5-41eb-b077-cd35b9026a05" />
+
+ping vers 8.8.8.8 réussi, la vm a accès a internet:
+
+<img width="517" height="230" alt="image" src="https://github.com/user-attachments/assets/49d82adf-ac4e-473e-acac-52387bae07aa" />
+
+
 > Rapport partiellement reformulé à l'aide de ChatGPT.
