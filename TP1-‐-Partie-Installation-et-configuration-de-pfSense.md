@@ -93,5 +93,17 @@ Le ping a retourné **5 paquets reçus sur 5 envoyés, avec 0 % de perte**.
 La validation est donc réussie : nous accédons à l'interface web de pfSense et le pare-feu communique correctement avec Internet. La validation du VLAN avec les futures machines virtuelles sera réalisée plus tard.
 
 ---
+## Instalation de la VM Proxmox
+L'instalation se fait sur le disque 8Gb et il faut suivre les indication de l'installateur graphique avec les information suivantes:
+
+- ip hyp 1: 172.31.80.2 /24
+- FQDN: hyps0201.lab.ephec-ti.be
+- gateway: 172.31.80.254
+- DNS: 172.31.80.254
+
+Se connecter au serveur jump pour la configuration
+
+## Configuration de la VM Proxmox
+
 
 > Rapport partiellement reformulé à l'aide de ChatGPT.
