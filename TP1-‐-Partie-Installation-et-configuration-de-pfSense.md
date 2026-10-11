@@ -105,5 +105,45 @@ Se connecter au serveur jump pour la configuration
 
 ## Configuration de la VM Proxmox
 
+Création des ponts linux
 
+vmnets: connection lan lié à stuVmNets part le port nic1 avec VLAN activé
+
+<img width="751" height="397" alt="image" src="https://github.com/user-attachments/assets/e6b8d649-0aae-4914-887e-ff57a80662a1" />
+
+Bien appliquez les changements
+
+### Création de volume ZFS
+
+Aller dans l'ongelt disque de hyps0201 et créer un ZFS (RAID 1) avec les 2 stockages de 16Gb
+
+<img width="1025" height="545" alt="image" src="https://github.com/user-attachments/assets/db1d6a1d-fe4c-4752-aa17-6c0edc30ecbc" />
+<img width="1330" height="122" alt="image" src="https://github.com/user-attachments/assets/04095cd5-5615-4b01-9440-20fbacc1a07a" />
+
+### Télécharger l'ISO Debian
+
+Aller dans le stockage local de hyps0201 puis dans ISO image et télécharger par URL et insérer le lien suivant:
+https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/debian-13.1.0-amd64-netinst.iso -> le lien ne fonctionne pas car la version current de debian n'est plus 13.1.0 mais 13.7.0
+
+(lien correct)[https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/debian-13.7.0-amd64-netinst.iso]
+
+<img width="752" height="256" alt="image" src="https://github.com/user-attachments/assets/a3938fd8-c42d-4eae-b15a-7c300dacf0cd" />
+
+Téléchargement complété:
+
+<img width="997" height="616" alt="image" src="https://github.com/user-attachments/assets/f34ff93d-faef-4a8b-a0cb-b739f27299ac" />
+
+## Validation configuration Proxmox
+
+Créer un VLAN linux soit:
+nom: vmnets.20
+ip: 10.2.0.253/24
+
+Appliquer les changements
+
+Ping le gateway 10.2.0.254 depuis le shell de hyps0201
+
+Destination host unreachable
+
+Ensuite supprimer l'interface
 > Rapport partiellement reformulé à l'aide de ChatGPT.
