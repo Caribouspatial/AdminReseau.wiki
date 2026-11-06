@@ -5,7 +5,7 @@ on s'y connecte via le jump avec l'adresse https://172.31.80.102:8006
 
 ## création de la nouvelle VM
 
-Dans les options de la futur VM debian, il faut ajouter un disque dur basé sur le SAN SCSCI0 de 500Go et le sélectionner dans les options lors de l'instalation. après l'instalation. éteindre la VM et aller dans options et changer l'ordre d'amorçage, mettre le nouveau disque (SCSCI1 chez nous en première place), sinon la vm va reboot en priorité de l'os.
+Dans les options de la futur VM Debian, il faut ajouter un disque dur basé sur le SAN SCSCI0 de 500Go et le sélectionner dans les options lors de l'installation. après l'installation. éteindre la VM et aller dans options et changer l'ordre d'amorçage, mettre le nouveau disque (SCSCI1 chez nous en première place), sinon la VM va reboot en priorité de l'os.
 
 L'OS de la VM se lance.
 
