@@ -243,7 +243,7 @@ La machine doit ensuite redémarrer pour terminer l'installation.
 ## Travail restant à réaliser
 
 - Terminer l'installation de Windows Server 2025
-- Configurer le mot de passe administrateur, le nom du serveur et l'adresse IP statique
+- Configurer le mot de passe administrateur - fait, (mdp habituel utilisé (...!), le nom du serveur et l'adresse IP statique
 - Installer les pilotes VirtIO manquants
 - Créer la deuxième VM Windows Server 2025 dans un autre sous-réseau
 - Vérifier la communication entre les deux VM.
