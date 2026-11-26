@@ -79,7 +79,7 @@ Les deux images sont désormais disponibles dans le stockage `iso-g02` :
 | isoWin.iso | 5,60 Gio |
 | virtio.iso | 837 Mio |
 
-Les pilotes VirtIO seront nécessaires pour permettre à Windows de reconnaître certains périphériques virtuels, notamment le contrôleur SCSI.
+Les pilotes VirtIO sont nécessaires pour permettre à Windows de reconnaître certains périphériques virtuels, notamment le contrôleur SCSI et la carte réseau.
 
 **\* screen \***
 
@@ -138,9 +138,7 @@ Nous avons utilisé le VLAN 20, associé au réseau :
 
 `10.2.0.0/24`
 
-La passerelle prévue pour ce réseau est `10.2.0.1`, configurée sur pfSense.
-
-La connectivité sera vérifiée après l'installation de Windows et de ses pilotes réseau.
+La passerelle de ce réseau est `10.2.0.1`, configurée sur pfSense.
 
 **\* screen \***
 
@@ -231,35 +229,192 @@ Nous avons sélectionné l'espace non alloué sur ce disque pour lancer l'instal
 
 Une fois le disque détecté, nous avons lancé l'installation de Windows Server 2025.
 
-L'assistant procède à la copie des fichiers, à l'installation des composants Windows et à la préparation du système.
+L'assistant a procédé à la copie des fichiers, à l'installation des composants Windows et à la préparation du système.
 
-La machine doit ensuite redémarrer pour terminer l'installation.
+La machine virtuelle a ensuite redémarré automatiquement afin de terminer l'installation.
+
+**\* screen \***
+
+### Configuration du compte administrateur
+
+À la fin de l'installation, Windows nous a demandé de définir le mot de passe du compte local `Administrator`.
+
+Nous avons renseigné le mot de passe et confirmé la configuration.
+
+Une fois sur l'écran de verrouillage, nous avons utilisé la combinaison `Ctrl + Alt + Delete` depuis la console Proxmox pour accéder à l'écran de connexion.
+
+Nous nous sommes ensuite connectés avec le compte `Administrator`.
+
+Après l'ouverture de session, Windows a automatiquement lancé Server Manager.
+
+L'installation de Windows Server 2025 est désormais terminée.
+
+**\* screen \***
+
+## Configuration de Windows Server
+
+Avant d'installer les différents rôles nécessaires à Active Directory, nous avons configuré les paramètres de base du serveur.
+
+### Modification du nom du serveur
+
+Depuis Server Manager, nous avons accédé à :
+
+`Server Manager > Local Server > Computer name`
+
+Nous avons ensuite ouvert les propriétés système et utilisé l'option `Change` pour modifier le nom de la machine.
+
+Le nom choisi est :
+
+`DC-G02`
+
+Ce nom permet d'identifier le futur contrôleur de domaine de notre groupe.
+
+Nous avons conservé temporairement la machine dans le groupe de travail `WORKGROUP`, puisque le domaine Active Directory n'a pas encore été créé.
+
+Nous avons ensuite redémarré le serveur pour appliquer la modification.
+
+Après le redémarrage, nous avons vérifié que le nouveau nom apparaissait correctement dans Server Manager.
+
+**\* screen \***
+
+### Configuration du fuseau horaire
+
+Le fuseau horaire configuré par défaut après l'installation correspondait à celui de la côte ouest des États-Unis :
+
+`(UTC-08:00) Pacific Time (US & Canada)`
+
+Depuis :
+
+`Server Manager > Local Server > Time zone`
+
+Nous avons utilisé l'option `Change time zone` pour sélectionner le fuseau horaire correspondant à la Belgique :
+
+`(UTC+01:00) Brussels, Copenhagen, Madrid, Paris`
+
+Nous avons également conservé l'ajustement automatique de l'heure d'été.
+
+Cette configuration est importante pour Active Directory, notamment pour l'authentification Kerberos, qui nécessite une synchronisation correcte de l'heure entre les machines du domaine.
+
+**\* screen \***
+
+### Installation du pilote réseau VirtIO
+
+Avant de configurer l'adresse IP du serveur, nous avons vérifié les interfaces réseau disponibles.
+
+Depuis la barre de recherche Windows, nous avons exécuté :
+
+`ncpa.cpl`
+
+Cette commande permet d'accéder directement à la fenêtre `Network Connections`.
+
+Cependant, aucune interface réseau n'était affichée.
+
+Comme pour le contrôleur SCSI lors de l'installation de Windows, le pilote de la carte réseau VirtIO n'était pas installé.
+
+Nous avons donc ouvert l'explorateur de fichiers et accédé au lecteur CD/DVD contenant l'image `virtio.iso`.
+
+Nous avons parcouru les dossiers suivants :
+
+`NetKVM > 2k25 > amd64`
+
+Dans ce dossier, nous avons effectué un clic droit sur le fichier :
+
+`netkvm.inf`
+
+Nous avons ensuite sélectionné l'option `Install` afin d'installer le pilote réseau.
+
+Après l'installation, nous avons de nouveau ouvert les connexions réseau avec `ncpa.cpl`.
+
+Une interface Ethernet était désormais disponible avec le pilote suivant :
+
+`Red Hat VirtIO Ethernet Adapter`
+
+La carte réseau virtuelle est donc correctement reconnue par Windows Server.
+
+**\* screen \***
+
+### Configuration de l'adresse IP statique
+
+Le serveur étant destiné à devenir un contrôleur de domaine, il doit disposer d'une adresse IP statique.
+
+Depuis la fenêtre `Network Connections`, nous avons effectué un clic droit sur l'interface `Ethernet`, puis sélectionné `Properties`.
+
+Nous avons ensuite ouvert les propriétés de :
+
+`Internet Protocol Version 4 (TCP/IPv4)`
+
+Nous avons désactivé l'attribution automatique de l'adresse IP afin de renseigner manuellement les paramètres réseau.
+
+Les paramètres utilisés sont les suivants :
+
+| Paramètre | Valeur |
+|---|---|
+| Nom du serveur | DC-G02 |
+| VLAN | 20 |
+| Adresse IP | 10.2.0.10 |
+| Masque de sous-réseau | 255.255.255.0 |
+| Réseau | 10.2.0.0/24 |
+| Gateway | 10.2.0.1 |
+| DNS préféré | 10.2.0.10 |
+| DNS secondaire | Aucun |
+
+L'adresse `10.2.0.10` a été choisie en dehors de la plage DHCP de pfSense, comprise entre `10.2.0.100` et `10.2.0.200`.
+
+Nous avons configuré le serveur pour utiliser sa propre adresse IP comme serveur DNS, puisqu'il hébergera par la suite le service DNS nécessaire au fonctionnement d'Active Directory.
+
+La résolution DNS sera opérationnelle après l'installation et la configuration de ce service.
+
+**\* screen \***
+
+### Vérification de la connectivité réseau
+
+Après avoir appliqué les paramètres réseau, nous avons ouvert l'invite de commandes Windows (`cmd`).
+
+Pour vérifier la communication entre le serveur Windows et la passerelle pfSense, nous avons exécuté :
+
+```cmd
+ping 10.2.0.1
+```
+
+La passerelle a correctement répondu aux requêtes ICMP.
+
+Ce test permet de confirmer que :
+
+- Le pilote réseau VirtIO fonctionne.
+- La carte réseau virtuelle est opérationnelle.
+- La configuration du bridge `vmnets` et du VLAN 20 permet d'atteindre la passerelle.
+- Le serveur Windows communique avec pfSense.
+
+Le serveur `DC-G02` dispose désormais d'une configuration réseau fonctionnelle et est prêt pour l'installation des rôles Windows Server.
 
 **\* screen \***
 
 ---
 
-
 ## Travail restant à réaliser
 
-- Terminer l'installation de Windows Server 2025
-- Configurer le mot de passe administrateur - fait, (mdp habituel utilisé (...!), le nom du serveur et l'adresse IP statique
-- Installer les pilotes VirtIO manquants
-- Créer la deuxième VM Windows Server 2025 dans un autre sous-réseau
-- Vérifier la communication entre les deux VM.
 - Installer les rôles AD DS, DNS, DHCP et File Sharing
 - Promouvoir le serveur en contrôleur de domaine et créer le domaine `.lab`
-- Vérifier le fonctionnement d'Active Directory et du DNS avec `dcdiag`
+- Redémarrer le serveur
+- Vérifier le fonctionnement d'Active Directory et du DNS avec `dcdiag` et `dcdiag /test:DNS`
+- Vérifier la configuration DNS et DHCP
+- Éviter les conflits entre le DHCP Windows et celui de pfSense
+- Vérifier l'état de la VM 104 (`VM-winclient`) avant de créer une nouvelle VM
+- Installer et configurer la deuxième machine Windows Server 2025 si nécessaire
+- Placer la deuxième VM dans un autre sous-réseau
+- Vérifier la communication entre les deux VM
 - Créer les OU `users`, `Groups` et `Computers`
 - Créer un utilisateur et le groupe `students`
 - Ajouter l'utilisateur au groupe `students`
+- Configurer le DNS du client
 - Joindre la deuxième VM au domaine Active Directory
 - Déplacer le client dans l'OU `Computers`
 - Tester la connexion avec le compte utilisateur du domaine
 - Configurer les GPO pour NTP, les mots de passe et l'accès RDP
 - Vérifier l'application des GPO
-- ajouter les screenshots au wiki.
-
+- Répondre aux questions théoriques sur FSMO, GPO et les groupes Active Directory
+- Effectuer la validation finale du TP
+- Ajouter les screenshots au wiki
 
 ---
 
