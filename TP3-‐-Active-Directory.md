@@ -1,4 +1,3 @@
-
 # TP3 — Active Directory avec Windows Server 2025
 
 ## Préparation du stockage Proxmox
@@ -113,7 +112,7 @@ Nous avons sélectionné le stockage partagé `lvm-san02` pour le disque virtuel
 
 Le stockage `iso-g02` est utilisé pour conserver les images ISO.
 
-La taille du disque a été limitée à 40 Gio afin de respecter la consigne du laboratoire imposant un maximum de 50 Go par machine Windows.
+La taille du disque a été limitée à 40 Gio afin de respecter la consigne du laboratoire imposant un maximum de 50 Gio par machine Windows.
 
 Nous avons également configuré un BIOS UEFI et ajouté un module TPM 2.0.
 
@@ -269,7 +268,7 @@ Le nom choisi est :
 
 Ce nom permet d'identifier le futur contrôleur de domaine de notre groupe.
 
-Nous avons conservé temporairement la machine dans le groupe de travail `WORKGROUP`, puisque le domaine Active Directory n'a pas encore été créé.
+Nous avons conservé temporairement la machine dans le groupe de travail `WORKGROUP`, puisque le domaine Active Directory n'avait pas encore été créé.
 
 Nous avons ensuite redémarré le serveur pour appliquer la modification.
 
@@ -362,8 +361,6 @@ L'adresse `10.2.0.10` a été choisie en dehors de la plage DHCP de pfSense, com
 
 Nous avons configuré le serveur pour utiliser sa propre adresse IP comme serveur DNS, puisqu'il hébergera par la suite le service DNS nécessaire au fonctionnement d'Active Directory.
 
-La résolution DNS sera opérationnelle après l'installation et la configuration de ce service.
-
 **\* screen \***
 
 ### Vérification de la connectivité réseau
@@ -389,32 +386,677 @@ Le serveur `DC-G02` dispose désormais d'une configuration réseau fonctionnelle
 
 **\* screen \***
 
+## Installation des rôles Windows Server
+
+Depuis Server Manager, nous avons accédé à :
+
+`Server Manager > Manage > Add Roles and Features`
+
+Nous avons installé les rôles nécessaires au fonctionnement de notre infrastructure Active Directory.
+
+| Rôle | Fonction |
+|---|---|
+| Active Directory Domain Services (AD DS) | Gestion centralisée des utilisateurs, ordinateurs et ressources du domaine |
+| DNS Server | Résolution des noms et localisation des services Active Directory |
+| DHCP Server | Attribution automatique des paramètres réseau |
+
+Le rôle `File and Storage Services` est également visible dans Server Manager. La présence du service spécifique `File Server`, nécessaire au partage de fichiers, reste à confirmer.
+
+**\* screen \***
+
+## Promotion du serveur en contrôleur de domaine
+
+Après l'installation des rôles, nous avons promu le serveur `DC-G02` en contrôleur de domaine.
+
+Nous avons créé une nouvelle forêt Active Directory avec le nom de domaine suivant :
+
+`g02.lab`
+
+Les paramètres de notre domaine sont les suivants :
+
+| Paramètre | Valeur |
+|---|---|
+| Nom du domaine | g02.lab |
+| Nom du contrôleur de domaine | DC-G02 |
+| Nom DNS complet (FQDN) | dc-g02.g02.lab |
+| Adresse IP | 10.2.0.10 |
+| Réseau | 10.2.0.0/24 |
+
+Après la promotion, le serveur a redémarré afin d'appliquer les modifications.
+
+Nous avons ensuite accédé à Server Manager pour vérifier la présence des différents rôles.
+
+**\* screen \***
+
+## Vérification du fonctionnement d'Active Directory
+
+### Diagnostic du contrôleur de domaine
+
+Afin de vérifier le fonctionnement du contrôleur de domaine, nous avons ouvert une invite de commandes en tant qu'administrateur.
+
+Nous avons exécuté la commande suivante :
+
+```cmd
+dcdiag
+```
+
+Cette commande permet d'effectuer différents tests sur le contrôleur de domaine et de détecter d'éventuels problèmes liés aux services Active Directory.
+
+Les principaux résultats observés sont les suivants :
+
+| Test | Résultat |
+|---|---|
+| Advertising | Réussi |
+| SysVolCheck | Réussi |
+| NetLogons | Réussi |
+| Replications | Réussi |
+| RidManager | Réussi |
+| Services | Réussi |
+| VerifyReferences | Réussi |
+| DFSREvent | Échec |
+| SystemLog | Échec |
+
+La majorité des tests principaux ont réussi.
+
+Cependant, certaines erreurs et certains avertissements ont été détectés dans les journaux système, notamment concernant :
+
+- Le service DHCP et son autorisation dans Active Directory.
+- La synchronisation horaire.
+- L'authentification Kerberos.
+- Le service Netlogon.
+- La réplication DFS.
+- L'application des stratégies de groupe.
+
+Plusieurs événements remontaient à la période de promotion du serveur en contrôleur de domaine.
+
+Ces erreurs devront être examinées lors de la validation finale afin de déterminer si elles sont temporaires ou toujours présentes.
+
+**\* screen \***
+
+### Vérification du service DNS
+
+Nous avons ensuite effectué un diagnostic spécifique au service DNS :
+
+```cmd
+dcdiag /test:DNS
+```
+
+Les résultats obtenus indiquent :
+
+```text
+DC-G02 passed test DNS
+g02.lab passed test DNS
+```
+
+Les tests DNS du contrôleur de domaine et du domaine Active Directory ont donc réussi.
+
+**\* screen \***
+
+### Vérification de la résolution DNS
+
+Nous avons également vérifié la résolution du nom du contrôleur de domaine avec la commande suivante :
+
+```cmd
+nslookup dc-g02.g02.lab
+```
+
+Le résultat obtenu est le suivant :
+
+```text
+Name:    dc-g02.g02.lab
+Address: 10.2.0.10
+```
+
+Un délai d'attente initial a été observé lors de l'exécution de la commande.
+
+Cependant, le nom DNS du contrôleur de domaine a correctement été résolu vers son adresse IP.
+
+Le service DNS est donc capable de résoudre le nom du contrôleur de domaine. Le délai d'attente initial reste à examiner.
+
+**\* screen \***
+
+## Configuration du serveur DHCP
+
+### Finalisation de la configuration DHCP
+
+Après l'installation du rôle DHCP, une notification était présente dans Server Manager afin de finaliser sa configuration.
+
+Nous avons accédé à :
+
+`Server Manager > Notifications > Complete DHCP configuration`
+
+Cette configuration permet notamment de créer les groupes de sécurité nécessaires au service DHCP et d'autoriser le serveur dans Active Directory.
+
+Nous avons finalisé cette configuration avec le compte administrateur du domaine.
+
+**\* screen \***
+
+### Vérification de la console DHCP
+
+Depuis Server Manager, nous avons ouvert la console d'administration DHCP :
+
+`Server Manager > Tools > DHCP`
+
+Le serveur suivant était présent dans la console :
+
+`dc-g02.g02.lab`
+
+Nous avons vérifié sa présence ainsi que les options d'administration disponibles.
+
+**\* screen \***
+
+### Vérification de l'autorisation DHCP
+
+Afin de confirmer que le serveur DHCP était correctement autorisé dans Active Directory, nous avons ouvert PowerShell en tant qu'administrateur.
+
+Nous avons exécuté la commande suivante :
+
+```powershell
+Get-DhcpServerInDC
+```
+
+Le résultat obtenu est le suivant :
+
+| IPAddress | DnsName |
+|---|---|
+| 10.2.0.10 | dc-g02.g02.lab |
+
+Cette commande confirme que le serveur DHCP est correctement enregistré et autorisé dans Active Directory.
+
+**\* screen \***
+
+### Prévention des conflits DHCP
+
+Le pare-feu pfSense dispose déjà d'un service DHCP configuré sur le VLAN 20.
+
+Sa plage d'adresses est comprise entre :
+
+- Adresse de début : `10.2.0.100`
+- Adresse de fin : `10.2.0.200`
+
+Afin d'éviter la présence de deux serveurs DHCP distribuant simultanément des adresses IP sur le même réseau, nous n'avons pas créé de plage DHCP sur Windows Server.
+
+Le rôle DHCP Windows est installé et autorisé dans Active Directory, mais aucune plage de distribution Windows n'a été activée à ce stade.
+
+## Organisation d'Active Directory
+
+### Création des unités organisationnelles
+
+Afin d'organiser les différents objets du domaine, nous avons ouvert la console Active Directory Users and Computers depuis :
+
+`Server Manager > Tools > Active Directory Users and Computers`
+
+Nous avons développé le domaine :
+
+`g02.lab`
+
+Nous avons initialement tenté de créer les unités organisationnelles directement à la racine du domaine.
+
+Cependant, Windows possède déjà des conteneurs système nommés `Users` et `Computers`.
+
+La création d'une unité organisationnelle portant un nom identique au même emplacement a provoqué une erreur.
+
+**\* screen \***
+
+Afin de conserver les noms demandés dans le laboratoire sans modifier les conteneurs système existants, nous avons créé une unité organisationnelle parente nommée :
+
+`G02`
+
+Pour cela, nous avons effectué un clic droit sur le domaine :
+
+`g02.lab > New > Organizational Unit`
+
+Nous avons ensuite créé les trois unités organisationnelles suivantes à l'intérieur de `G02` :
+
+| OU | Fonction |
+|---|---|
+| users | Contient les comptes utilisateurs |
+| Groups | Contient les groupes Active Directory |
+| Computers | Contient les ordinateurs membres du domaine |
+
+Nous avons conservé l'option de protection contre la suppression accidentelle.
+
+L'arborescence obtenue est la suivante :
+
+```text
+g02.lab
+└── G02
+    ├── users
+    ├── Groups
+    └── Computers
+```
+
+Cette organisation permet de séparer les différents types d'objets et facilitera l'application des stratégies de groupe.
+
+**\* screen \***
+
+### Création du groupe students
+
+Dans l'unité organisationnelle `Groups`, nous avons créé un nouveau groupe Active Directory.
+
+Pour cela, nous avons effectué un clic droit sur :
+
+`G02 > Groups > New > Group`
+
+Nous avons configuré le groupe avec les paramètres suivants :
+
+| Paramètre | Valeur |
+|---|---|
+| Group name | students |
+| Group scope | Global |
+| Group type | Security |
+
+Le groupe `students` permettra d'attribuer des droits communs aux utilisateurs étudiants du domaine.
+
+Le choix d'un groupe de sécurité permet notamment de l'utiliser pour attribuer des autorisations d'accès aux ressources et aux services Windows.
+
+**\* screen \***
+
+### Création d'un utilisateur du domaine
+
+Dans l'unité organisationnelle `users`, nous avons créé un nouveau compte utilisateur nominatif.
+
+Pour cela, nous avons effectué un clic droit sur :
+
+`G02 > users > New > User`
+
+Nous avons renseigné les informations nécessaires à la création du compte :
+
+- Prénom.
+- Nom.
+- Identifiant de connexion.
+- Mot de passe.
+
+Le compte utilisateur appartient au domaine `g02.lab`.
+
+Il pourra être utilisé pour ouvrir une session sur une machine membre du domaine Active Directory.
+
+**\* screen \***
+
+### Ajout de l'utilisateur au groupe students
+
+Après avoir créé le compte utilisateur, nous avons ouvert ses propriétés.
+
+Dans l'onglet :
+
+`Member Of`
+
+Nous avons sélectionné :
+
+`Add`
+
+Nous avons renseigné le nom du groupe :
+
+`students`
+
+Nous avons ensuite utilisé l'option `Check Names` afin de vérifier que le groupe était correctement reconnu par Active Directory.
+
+Après validation, les groupes suivants étaient présents dans les propriétés de l'utilisateur :
+
+| Groupe | Emplacement |
+|---|---|
+| Domain Users | g02.lab/Users |
+| students | g02.lab/G02/Groups |
+
+L'utilisateur appartient donc correctement au groupe `students`.
+
+L'organisation actuelle de notre domaine est la suivante :
+
+```text
+g02.lab
+└── G02
+    ├── users
+    │   └── Utilisateur étudiant
+    ├── Groups
+    │   └── students
+    └── Computers
+```
+
+**\* screen \***
+
+## Préparation du deuxième sous-réseau
+
+Le laboratoire impose l'utilisation de deux machines Windows Server 2025 placées dans des sous-réseaux différents.
+
+Notre premier serveur, `DC-G02`, est actuellement configuré sur le VLAN 20.
+
+Afin de respecter cette consigne, nous avons commencé à préparer un deuxième VLAN sur pfSense.
+
+### Connexion à pfSense
+
+Depuis le Jump Server, nous avons accédé à l'interface web de pfSense.
+
+Nous avons ensuite ouvert :
+
+`Interfaces > Assignments`
+
+Les interfaces suivantes étaient présentes :
+
+| Interface | Port réseau |
+|---|---|
+| WAN | vtnet0 |
+| LAN | vtnet1 |
+| OPT1 | vtnet2 |
+| VMNet | VLAN 20 sur vtnet2 |
+
+Le VLAN 20 est utilisé par le premier serveur Windows.
+
+**\* screen \***
+
+### Création du VLAN 30
+
+Depuis pfSense, nous avons accédé à :
+
+`Interfaces > Assignments > VLANs`
+
+Nous avons préparé un nouveau VLAN avec les paramètres suivants :
+
+| Paramètre | Valeur |
+|---|---|
+| Parent Interface | vtnet2 (OPT1) |
+| VLAN Tag | 30 |
+| Description | vlan30 |
+
+Ce nouveau VLAN permettra de séparer le réseau de la deuxième machine Windows de celui du contrôleur de domaine.
+
+Nous avons ensuite associé ce VLAN à une nouvelle interface nommée `VMNet30`.
+
+**\* screen \***
+
+### Configuration prévue de l'interface VMNet30
+
+La configuration réseau retenue pour cette nouvelle interface est la suivante :
+
+| Paramètre | Valeur |
+|---|---|
+| Interface | VMNet30 |
+| VLAN | 30 |
+| IPv4 Configuration Type | Static IPv4 |
+| IPv4 Address | 10.2.1.1 |
+| Masque | /24 |
+| Réseau | 10.2.1.0/24 |
+| IPv6 | None |
+| Upstream Gateway | None |
+
+Le pare-feu pfSense assurera le routage entre les deux sous-réseaux.
+
+| Réseau | VLAN | Passerelle |
+|---|---|---|
+| 10.2.0.0/24 | 20 | 10.2.0.1 |
+| 10.2.1.0/24 | 30 | 10.2.1.1 |
+
+L'interface `VMNet30` est visible dans les onglets du pare-feu pfSense.
+
+La configuration effective de son adresse IP reste à vérifier.
+
+**\* screen \***
+
+### Configuration des règles de pare-feu
+
+Afin de permettre la communication entre les deux machines Windows, nous devons autoriser le trafic nécessaire entre les deux VLAN.
+
+Depuis pfSense, nous avons accédé à :
+
+`Firewall > Rules`
+
+Nous avons vérifié la présence des interfaces `VMNET` et `VMNET30`.
+
+Une règle autorisant le trafic IPv4 était déjà présente sur l'interface `VMNET`.
+
+Cette règle permet la circulation du trafic provenant du premier réseau.
+
+**\* screen \***
+
+La règle prévue pour le deuxième réseau est la suivante :
+
+| Paramètre | Valeur |
+|---|---|
+| Interface | VMNET30 |
+| Action | Pass |
+| Address Family | IPv4 |
+| Protocol | Any |
+| Source | VMNET30 net |
+| Destination | Any |
+| Description | Allow VMNet30 traffic |
+
+Cette règle est prévue pour faciliter les communications et les tests dans le cadre du laboratoire.
+
+Son enregistrement et son application effective restent à vérifier.
+
+Il faudra également vérifier que le VLAN 30 est correctement transporté par l'infrastructure réseau virtuelle de Proxmox.
+
+## Préparation de la deuxième machine Windows Server
+
+### Vérification des machines virtuelles existantes
+
+Avant de créer une nouvelle machine virtuelle, nous avons vérifié les machines déjà présentes sur notre infrastructure Proxmox.
+
+Les machines suivantes étaient notamment disponibles :
+
+| VM ID | Nom |
+|---|---|
+| 102 | DC-G02 |
+| 103 | VM-winsrv |
+| 104 | VM-winclient |
+
+Afin d'éviter de créer inutilement une nouvelle machine virtuelle, nous avons décidé d'examiner la possibilité de réutiliser la VM `103`.
+
+Depuis Proxmox, nous avons accédé à :
+
+`hyps0201 > 103 (VM-winsrv) > Hardware`
+
+Les paramètres matériels observés avant modification sont les suivants :
+
+| Paramètre | Valeur |
+|---|---|
+| VM ID | 103 |
+| Nom | VM-winsrv |
+| Hyperviseur | hyps0201 |
+| Mémoire | 2048 Mio |
+| Processeur | 4 vCPU |
+| BIOS | SeaBIOS |
+| Machine | i440fx |
+| Contrôleur SCSI | VirtIO SCSI single |
+| Disque | 48 Gio |
+| Stockage | lvm-san02 |
+| Image ISO | isoWin.iso |
+| Modèle réseau | VirtIO |
+| Bridge initial | migration |
+
+Le disque de 48 Gio respecte la limite de 50 Gio imposée par le laboratoire.
+
+Cependant, le bridge `migration` n'est pas destiné au réseau des machines virtuelles Windows.
+
+La configuration réseau de cette machine devra donc être adaptée.
+
+**\* screen \***
+
+### Configuration réseau prévue pour la deuxième VM
+
+La deuxième machine Windows devra être connectée au bridge `vmnets` et utiliser le VLAN 30.
+
+La configuration prévue est la suivante :
+
+| Paramètre | Valeur |
+|---|---|
+| Bridge | vmnets |
+| Modèle réseau | VirtIO |
+| VLAN Tag | 30 |
+| Réseau | 10.2.1.0/24 |
+| Adresse IP proposée | 10.2.1.10 |
+| Masque | 255.255.255.0 |
+| Passerelle | 10.2.1.1 |
+| DNS préféré | 10.2.0.10 |
+
+L'adresse `10.2.1.10` est une adresse proposée qui devra être vérifiée avant son attribution.
+
+Le serveur DNS utilisé par cette deuxième machine sera le contrôleur de domaine `DC-G02`.
+
+Cette configuration est nécessaire pour permettre la résolution du domaine `g02.lab` et l'intégration de la machine dans Active Directory.
+
+### Problème de démarrage de la deuxième VM
+
+Nous avons démarré la machine virtuelle `103` depuis Proxmox afin de vérifier si Windows Server était déjà installé.
+
+Cependant, la machine est restée bloquée sur le logo Windows pendant plusieurs minutes.
+
+**\* screen \***
+
+Afin d'isoler le problème, nous avons arrêté les machines virtuelles `102` et `103`.
+
+Nous avons ensuite redémarré uniquement la VM `103`.
+
+Cette manipulation permet de vérifier si le démarrage de la deuxième machine est affecté par les ressources disponibles sur l'hyperviseur.
+
+La cause exacte du blocage n'a pas encore été identifiée.
+
+Plusieurs éléments restent à vérifier :
+
+- La quantité de mémoire vive disponible.
+- La configuration matérielle de la VM.
+- L'ordre de démarrage.
+- La présence des pilotes VirtIO.
+- L'état de l'installation de Windows Server.
+- La configuration du disque virtuel.
+
+L'installation effective de Windows Server 2025 sur la deuxième machine n'est pas encore confirmée.
+
+---
+
+## État actuel de l'infrastructure
+
+### Contrôleur de domaine
+
+| Paramètre | Valeur |
+|---|---|
+| VM ID | 102 |
+| Nom | DC-G02 |
+| Système | Windows Server 2025 |
+| Domaine | g02.lab |
+| FQDN | dc-g02.g02.lab |
+| Adresse IP | 10.2.0.10 |
+| VLAN | 20 |
+| Passerelle | 10.2.0.1 |
+| DNS | 10.2.0.10 |
+| AD DS | Installé |
+| DNS Server | Installé et testé |
+| DHCP Server | Installé et autorisé |
+| File Server | À confirmer |
+
+### Deuxième machine Windows
+
+| Paramètre | Valeur prévue |
+|---|---|
+| VM ID | 103 |
+| Nom Proxmox | VM-winsrv |
+| Système | Windows Server 2025 |
+| Adresse IP proposée | 10.2.1.10 |
+| VLAN | 30 |
+| Passerelle | 10.2.1.1 |
+| DNS | 10.2.0.10 |
+| Domaine | g02.lab |
+| État | Configuration en cours |
+
+### Schéma réseau cible
+
+```text
+                       pfSense
+                           |
+              +------------+------------+
+              |                         |
+           VLAN 20                   VLAN 30
+         10.2.0.0/24               10.2.1.0/24
+              |                         |
+      Gateway 10.2.0.1          Gateway 10.2.1.1
+              |                         |
+        VM 102 - DC-G02          VM 103 - Windows
+          10.2.0.10             10.2.1.10 (prévu)
+              |                         |
+            AD DS                       |
+             DNS  <---------------------+
+            DHCP
+
+                 Domaine : g02.lab
+```
+
+Ce schéma représente l'architecture cible du laboratoire. La communication entre les deux sous-réseaux et l'intégration de la deuxième machine restent à valider.
+
 ---
 
 ## Travail restant à réaliser
 
-- Installer les rôles AD DS, DNS, DHCP et File Sharing
-- Promouvoir le serveur en contrôleur de domaine et créer le domaine `.lab`
-- Redémarrer le serveur
-- Vérifier le fonctionnement d'Active Directory et du DNS avec `dcdiag` et `dcdiag /test:DNS`
-- Vérifier la configuration DNS et DHCP
-- Éviter les conflits entre le DHCP Windows et celui de pfSense
-- Vérifier l'état de la VM 104 (`VM-winclient`) avant de créer une nouvelle VM
-- Installer et configurer la deuxième machine Windows Server 2025 si nécessaire
-- Placer la deuxième VM dans un autre sous-réseau
-- Vérifier la communication entre les deux VM
-- Créer les OU `users`, `Groups` et `Computers`
-- Créer un utilisateur et le groupe `students`
-- Ajouter l'utilisateur au groupe `students`
-- Configurer le DNS du client
-- Joindre la deuxième VM au domaine Active Directory
-- Déplacer le client dans l'OU `Computers`
-- Tester la connexion avec le compte utilisateur du domaine
-- Configurer les GPO pour NTP, les mots de passe et l'accès RDP
-- Vérifier l'application des GPO
-- Répondre aux questions théoriques sur FSMO, GPO et les groupes Active Directory
-- Effectuer la validation finale du TP
-- Ajouter les screenshots au wiki
+### Deuxième machine Windows Server
+
+- [ ] Résoudre le problème de démarrage de la VM 103.
+- [ ] Vérifier si Windows Server 2025 est déjà installé.
+- [ ] Augmenter la mémoire vive si nécessaire.
+- [ ] Ajouter l'image ISO VirtIO si nécessaire.
+- [ ] Terminer l'installation de Windows Server 2025 si nécessaire.
+- [ ] Installer les pilotes VirtIO nécessaires.
+- [ ] Configurer le nom de la deuxième machine.
+- [ ] Configurer son fuseau horaire.
+- [ ] Configurer le bridge `vmnets`.
+- [ ] Configurer le VLAN 30.
+- [ ] Configurer une adresse IP statique.
+- [ ] Configurer la passerelle `10.2.1.1`.
+- [ ] Configurer le serveur DNS `10.2.0.10`.
+
+### Configuration réseau et pfSense
+
+- [ ] Vérifier la configuration de l'interface VMNet30.
+- [ ] Vérifier son adresse IP `10.2.1.1/24`.
+- [ ] Vérifier la règle de pare-feu du VLAN 30.
+- [ ] Vérifier le transport du VLAN 30 dans Proxmox.
+- [ ] Redémarrer le contrôleur de domaine DC-G02.
+- [ ] Vérifier la communication entre les deux sous-réseaux.
+- [ ] Vérifier la résolution DNS depuis la deuxième machine.
+
+### Intégration au domaine Active Directory
+
+- [ ] Joindre la deuxième machine au domaine `g02.lab`.
+- [ ] Redémarrer la deuxième machine.
+- [ ] Vérifier sa présence dans Active Directory.
+- [ ] Déplacer son objet ordinateur dans l'OU `G02/Computers`.
+- [ ] Tester l'ouverture de session avec l'utilisateur étudiant.
+- [ ] Vérifier l'appartenance de l'utilisateur au groupe `students`.
+
+### Configuration des stratégies de groupe (GPO)
+
+- [ ] Configurer la synchronisation horaire NTP.
+- [ ] Configurer la stratégie de complexité des mots de passe.
+- [ ] Configurer les autorisations RDP pour le groupe `students`.
+- [ ] Appliquer les stratégies de groupe.
+- [ ] Vérifier leur application sur la machine membre.
+- [ ] Tester la connexion RDP avec l'utilisateur du domaine.
+
+### Vérifications finales
+
+- [ ] Vérifier l'installation du service File Server.
+- [ ] Vérifier la console DNS et les zones du domaine.
+- [ ] Vérifier les erreurs DFSREvent et SystemLog.
+- [ ] Vérifier la synchronisation horaire.
+- [ ] Relancer la commande `dcdiag`.
+- [ ] Relancer la commande `dcdiag /test:DNS`.
+- [ ] Vérifier le fonctionnement global d'Active Directory.
+- [ ] Vérifier le fonctionnement du DHCP.
+- [ ] Vérifier la communication entre les deux machines Windows.
+- [ ] Vérifier l'absence de conflit DHCP avec pfSense.
+
+### Questions théoriques
+
+- [ ] Expliquer la signification de FSMO.
+- [ ] Expliquer le fonctionnement et l'utilité des rôles FSMO.
+- [ ] Présenter les cinq rôles FSMO.
+- [ ] Expliquer le rôle et l'utilité des GPO.
+- [ ] Expliquer la différence entre les groupes de sécurité et les groupes de distribution.
+- [ ] Expliquer les différentes portées des groupes Active Directory : Domain Local, Global et Universal.
+
+### Finalisation du rapport
+
+- [ ] Ajouter les captures d'écran manquantes.
+- [ ] Compléter les étapes restantes dans le wiki.
+- [ ] Mettre à jour le schéma réseau définitif.
+- [ ] Effectuer la validation finale du TP3.
 
 ---
 
